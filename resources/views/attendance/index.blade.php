@@ -11,10 +11,10 @@
 </div>
 
 <div class="mini-stats">
-    <div class="mini-stat"><div class="label">Today</div><div class="value">{{ number_format($stats['today']) }}</div></div>
-    <div class="mini-stat"><div class="label">This Week</div><div class="value" style="color:#2038e0">{{ number_format($stats['week']) }}</div></div>
-    <div class="mini-stat"><div class="label">This Month</div><div class="value" style="color:#3b82f6">{{ number_format($stats['month']) }}</div></div>
-    <div class="mini-stat"><div class="label">Members Today</div><div class="value" style="color:#22c55e">{{ number_format($stats['members_today']) }}</div></div>
+    <div class="mini-stat"><div class="label">{{ $stats['day_label'] ?? 'Today' }}</div><div class="value">{{ number_format($stats['today']) }}</div></div>
+    <div class="mini-stat"><div class="label">{{ $stats['week_label'] ?? 'This Week' }}</div><div class="value" style="color:#4d96ff">{{ number_format($stats['week']) }}</div></div>
+    <div class="mini-stat"><div class="label">{{ $stats['month_label'] ?? 'This Month' }}</div><div class="value" style="color:#3b82f6">{{ number_format($stats['month']) }}</div></div>
+    <div class="mini-stat"><div class="label">{{ $stats['members_label'] ?? 'Members Today' }}</div><div class="value" style="color:#22c55e">{{ number_format($stats['members_today']) }}</div></div>
 </div>
 
 <form method="GET" action="{{ route('attendance.index') }}" class="filter-bar" id="filter-form">
@@ -27,6 +27,12 @@
         <option value="" @selected(request('person', '') === '')>Gym Members</option>
         <option value="staff" @selected(request('person') === 'staff')>Staff / Trainers</option>
     </select>
+    <select name="gender" class="form-select" style="max-width:140px" onchange="this.form.submit()">
+        <option value="">All Genders</option>
+        @foreach(['male','female','other'] as $g)
+            <option value="{{ $g }}" @selected(request('gender') === $g)>{{ ucfirst($g) }}</option>
+        @endforeach
+    </select>
     @unless(!empty($isStaffView))
     <select name="method" class="form-select" onchange="this.form.submit()">
         <option value="">All Methods</option>
@@ -36,7 +42,7 @@
     </select>
     @endunless
     <button type="submit" class="btn btn-secondary">Filter</button>
-    @if(request()->hasAny(['search','date','method','person']))
+    @if(request()->hasAny(['search','date','method','person','gender']))
         <a href="{{ route('attendance.index') }}" class="btn btn-ghost">Reset</a>
     @endif
 </form>
@@ -81,7 +87,7 @@
                         <tr>
                             <th>Member</th>
                             <th>Date</th>
-                            <th>Check In</th>
+                            <th>Day Punches</th>
                             <th>Package</th>
                             <th>Monthly Fee</th>
                             <th>Fee Expiry</th>
@@ -89,33 +95,12 @@
                         </tr>
                     </thead>
                 <tbody id="attendance-rows">
-                    @include('attendance.partials.rows', ['attendances' => $attendances])
+                    @include('attendance.partials.rows', ['attendances' => $attendances, 'dayPunches' => $dayPunches ?? collect()])
                 </tbody>
             </table>
         </div>
 
-        @php
-            $scrollParams = [
-                'search' => request('search'),
-                'date' => $date,
-                'method' => request('method'),
-                'person' => request('person'),
-            ];
-        @endphp
-        <div
-            class="infinite-scroll"
-            data-infinite-scroll
-            data-url="{{ route('attendance.index') }}"
-            data-target="#attendance-rows"
-            data-next-page="{{ $attendances->hasMorePages() ? $attendances->currentPage() + 1 : '' }}"
-            data-params="{{ json_encode($scrollParams) }}"
-        >
-            <div class="infinite-spinner" hidden>
-                <span class="spinner"></span>
-                <span>Loading more…</span>
-            </div>
-            <div class="infinite-end" hidden>All {{ number_format($attendances->total()) }} records loaded</div>
-        </div>
+        @include('partials.pagination', ['paginator' => $attendances])
     @else
         <div class="empty-state">
             <p>No attendance records found.</p>

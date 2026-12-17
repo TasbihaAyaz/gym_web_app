@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ZktecoDevice;
 use App\Models\ZktecoPunch;
 use App\Services\CheckinAlertService;
+use App\Services\ZktecoCommandQueue;
 use App\Services\ZktecoPullService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -30,11 +31,75 @@ class ZktecoDeviceController extends Controller
         ];
 
         $serverUrl = rtrim(config('app.url'), '/');
-        $admsPath = $serverUrl . '/iclock/cdata';
-        $pcLanIp = '192.168.100.24';
-        $defaultDeviceIp = old('ip', $devices->firstWhere('ip_address', '!=', null)?->ip_address ?? '192.168.100.205');
+        $lanIps = $this->serverLanIps();
+        $appHost = (string) parse_url($serverUrl, PHP_URL_HOST);
+        // Address the machine must use = this server's LAN IP (the device always calls http://<ip>/iclock/...)
+        // Prefer APP_URL's IP only when it really belongs to this PC; otherwise use the detected LAN IP.
+        $pcLanIp = in_array($appHost, $lanIps, true)
+            ? $appHost
+            : ($lanIps[0] ?? (filter_var($appHost, FILTER_VALIDATE_IP) ? $appHost : $request->server('SERVER_ADDR', '127.0.0.1')));
+        $serverPort = (int) (parse_url($serverUrl, PHP_URL_PORT) ?: 80);
+        $appUrlMismatch = filter_var($appHost, FILTER_VALIDATE_IP) && $lanIps !== [] && ! in_array($appHost, $lanIps, true);
+        $admsPath = 'http://' . $pcLanIp . ($serverPort !== 80 ? ':' . $serverPort : '') . '/iclock/cdata';
+        $pullDevice = $devices->first(fn (ZktecoDevice $d) => ! $d->isPush() && $d->ip_address);
+        $defaultDeviceIp = old('ip', $pullDevice?->ip_address ?? '192.168.100.205');
 
-        return view('zkteco.index', compact('devices', 'punches', 'stats', 'serverUrl', 'admsPath', 'pcLanIp', 'defaultDeviceIp'));
+        $queue = app(ZktecoCommandQueue::class);
+        $queueStats = $devices
+            ->filter(fn (ZktecoDevice $d) => $d->isPush())
+            ->mapWithKeys(fn (ZktecoDevice $d) => [$d->id => $queue->stats($d)]);
+
+        return view('zkteco.index', compact(
+            'devices', 'punches', 'stats', 'serverUrl', 'admsPath', 'pcLanIp', 'lanIps',
+            'serverPort', 'appUrlMismatch', 'defaultDeviceIp', 'queueStats'
+        ));
+    }
+
+    /** Send members to a push-mode machine (SenseFace 2A) via the command queue. */
+    public function pushMembers(Request $request, ZktecoDevice $device, ZktecoCommandQueue $queue): RedirectResponse
+    {
+        $data = $request->validate([
+            'scope' => ['required', 'in:recommended,active,all'],
+        ]);
+
+        if (! $device->isPush()) {
+            return back()->with('error', 'This device is not in push mode. Members are written to it directly when saved.');
+        }
+
+        set_time_limit(180);
+        $count = $queue->queueMembers($device, $data['scope']);
+
+        return back()->with('success', "{$count} members queued for {$device->name}. The machine collects about "
+            . ZktecoCommandQueue::BATCH . ' every ~10 seconds — keep it switched on and connected.');
+    }
+
+    public function retryFailed(ZktecoDevice $device, ZktecoCommandQueue $queue): RedirectResponse
+    {
+        $count = $queue->retryFailed($device);
+
+        return back()->with('success', "{$count} failed commands queued again.");
+    }
+
+    public function toggleActive(ZktecoDevice $device): RedirectResponse
+    {
+        $device->update(['is_active' => ! $device->is_active]);
+
+        return back()->with('success', ($device->name ?: 'Device') . ($device->is_active ? ' enabled.' : ' disabled.'));
+    }
+
+    /** @return list<string> Private IPv4 addresses of this server, 192.168.* first. */
+    private function serverLanIps(): array
+    {
+        $ips = @gethostbynamel((string) gethostname()) ?: [];
+        $ips = array_values(array_unique(array_filter($ips, function ($ip) {
+            return str_starts_with($ip, '192.168.')
+                || str_starts_with($ip, '10.')
+                || preg_match('/^172\.(1[6-9]|2\d|3[01])\./', $ip);
+        })));
+
+        usort($ips, fn ($a, $b) => (int) str_starts_with($b, '192.168.') <=> (int) str_starts_with($a, '192.168.'));
+
+        return $ips;
     }
 
     public function connect(Request $request, ZktecoPullService $pull): RedirectResponse
@@ -95,7 +160,7 @@ class ZktecoDeviceController extends Controller
         $connected = (bool) ($probe['connected'] ?? false);
         $ip = $probe['ip'] ?? null;
 
-        return response()->json([
+        $payload = [
             'ok' => $probe['ok'] ?? false,
             'connected' => $connected,
             'status_label' => $connected
@@ -108,7 +173,9 @@ class ZktecoDeviceController extends Controller
                     : 'Connect a ZKTeco K50 under Biometric Device'),
             'ip' => $ip,
             'ms' => $probe['ms'] ?? 0,
-        ]);
+        ];
+
+        return response()->json($this->applyPushStatus($payload));
     }
 
     /**
@@ -146,7 +213,39 @@ class ZktecoDeviceController extends Controller
                 ? ('Unreachable · ' . $device->ip_address)
                 : 'Connect a ZKTeco K50 under Biometric Device');
 
-        return $result;
+        return $this->applyPushStatus($result);
+    }
+
+    /**
+     * Push-mode machines (SenseFace 2A) cannot be probed; they are online when
+     * they polled us recently. Prefer that status when such a device is active.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function applyPushStatus(array $payload): array
+    {
+        $push = ZktecoDevice::query()
+            ->where('is_active', true)
+            ->where('comm_mode', 'push')
+            ->latest('last_seen_at')
+            ->first();
+
+        if (! $push || ! empty($payload['connected'])) {
+            return $payload;
+        }
+
+        $online = $push->isConnected();
+        $label = $push->name ?: 'Face machine';
+
+        $payload['connected'] = $online;
+        $payload['ip'] = $push->ip_address;
+        $payload['status_label'] = $online ? 'Biometric connected' : 'Biometric offline';
+        $payload['status_title'] = $online
+            ? ($label . ' online' . ($push->ip_address ? ' · ' . $push->ip_address : ''))
+            : ($label . ' last seen ' . ($push->last_seen_at?->diffForHumans() ?? 'never'));
+
+        return $payload;
     }
 
     public function welcome(): View

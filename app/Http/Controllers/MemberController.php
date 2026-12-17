@@ -34,11 +34,18 @@ class MemberController extends Controller
             ]);
         }
 
+        $isStaffView = $request->get('person') === 'staff';
+        $scope = fn ($q) => $q->where('is_staff', $isStaffView);
+
         $stats = [
-            'total' => Member::count(),
-            'active' => Member::where('status', 'active')->count(),
-            'pending' => Member::where('status', 'pending')->count(),
-            'balance_due' => Member::whereHas('activeSubscription', fn ($q) => $q->where('balance_due', '>', 0))->count(),
+            'total' => Member::query()->tap($scope)->count(),
+            'active' => Member::query()->tap($scope)->where('status', 'active')->count(),
+            'pending' => Member::query()->tap($scope)->where('status', 'pending')->count(),
+            'balance_due' => Member::query()->tap($scope)
+                ->whereHas('activeSubscription', fn ($q) => $q->where('balance_due', '>', 0))
+                ->count(),
+            'staff_total' => Member::where('is_staff', true)->count(),
+            'is_staff_view' => $isStaffView,
         ];
 
         return view('members.index', compact('members', 'stats'));
@@ -49,7 +56,8 @@ class MemberController extends Controller
     {
         $members = $this->filteredMembersQuery($request)->get();
         $status = $request->get('status') ?: 'all';
-        $filename = 'members-'.$status.'-'.now()->format('Ymd-His').'.csv';
+        $person = $request->get('person') === 'staff' ? 'staff' : 'members';
+        $filename = $person.'-'.$status.'-'.now()->format('Ymd-His').'.csv';
 
         return response()->streamDownload(function () use ($members) {
             $out = fopen('php://output', 'w');
@@ -198,8 +206,11 @@ class MemberController extends Controller
     /** Shared list filters for index + export. */
     private function filteredMembersQuery(Request $request): \Illuminate\Database\Eloquent\Builder
     {
+        $isStaffView = $request->get('person') === 'staff';
+
         $query = Member::query()
             ->with(['activeSubscription.plan', 'trainer'])
+            ->where('is_staff', $isStaffView)
             ->orderByRaw("CAST(NULLIF(device_user_id, '') AS UNSIGNED) DESC")
             ->orderByDesc('id');
 
@@ -254,6 +265,7 @@ class MemberController extends Controller
 
         $members = Member::query()
             ->with(['activeSubscription.plan', 'trainer'])
+            ->where('is_staff', false)
             ->when(
                 filled($data['status'] ?? null),
                 fn ($q) => $q->where('status', $data['status']),
@@ -297,6 +309,7 @@ class MemberController extends Controller
             $data['fee_balance'],
             $data['admission_fee'],
             $data['subscription_status'],
+            $data['fee_method'],
             $data['device_user_id']
         );
 
@@ -324,7 +337,7 @@ class MemberController extends Controller
         ];
 
         $success = $devicePush['ok']
-            ? 'Member created and saved on biometric machine as ID ' . $biometricId . '.'
+            ? 'Member created (ID ' . $biometricId . '). ' . $devicePush['message']
             : 'Member created (ID ' . $biometricId . '), but not saved on machine: ' . $devicePush['message'];
 
         return redirect()
@@ -393,6 +406,7 @@ class MemberController extends Controller
             $data['fee_balance'],
             $data['admission_fee'],
             $data['subscription_status'],
+            $data['fee_method'],
             $data['device_user_id']
         );
 
@@ -415,31 +429,32 @@ class MemberController extends Controller
 
     private function validated(Request $request, ?Member $member = null): array
     {
+        $creating = $member === null;
+
         $data = $request->validate([
-            'first_name' => ['required', 'string', 'max:100'],
-            'last_name' => ['nullable', 'string', 'max:100'],
+            'first_name' => ['required', 'string', 'max:150'],
             'email' => ['nullable', 'email', 'max:150', 'unique:members,email,' . ($member?->id ?? 'NULL')],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'gender' => ['nullable', 'in:male,female,other'],
+            'phone' => [$creating ? 'required' : 'nullable', 'string', 'max:30'],
+            'gender' => [$creating ? 'required' : 'nullable', 'in:male,female,other'],
             'date_of_birth' => ['nullable', 'date'],
             'address' => ['nullable', 'string', 'max:500'],
             'emergency_contact' => ['nullable', 'string', 'max:100'],
-            'emergency_phone' => ['nullable', 'string', 'max:30'],
             'status' => ['required', 'in:active,leave,pending,cancelled'],
             'is_staff' => ['nullable', 'boolean'],
-            'joined_at' => ['nullable', 'date'],
+            'joined_at' => [$creating ? 'required' : 'nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'trainer_id' => ['nullable', 'integer', 'exists:trainers,id'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             'remove_avatar' => ['nullable', 'boolean'],
-            'membership_plan_id' => ['nullable', 'exists:membership_plans,id'],
-            'fee_start_date' => ['nullable', 'required_with:membership_plan_id', 'date'],
-            'fee_end_date' => ['nullable', 'required_with:membership_plan_id', 'date', 'after_or_equal:fee_start_date'],
-            'fee_amount_paid' => ['nullable', 'numeric', 'min:0'],
-            'fee_discount' => ['nullable', 'numeric', 'min:0'],
-            'fee_balance' => ['nullable', 'numeric', 'min:0'],
-            'admission_fee' => ['nullable', 'numeric', 'min:0'],
-            'subscription_status' => ['nullable', 'in:active,leave,pending,cancelled'],
+            'membership_plan_id' => [$creating ? 'required' : 'nullable', 'exists:membership_plans,id'],
+            'fee_start_date' => [$creating ? 'required' : 'nullable', 'required_with:membership_plan_id', 'date'],
+            'fee_end_date' => [$creating ? 'required' : 'nullable', 'required_with:membership_plan_id', 'date', 'after_or_equal:fee_start_date'],
+            'fee_amount_paid' => [$creating ? 'required' : 'nullable', 'numeric', 'min:0'],
+            'fee_discount' => [$creating ? 'required' : 'nullable', 'numeric', 'min:0'],
+            'fee_balance' => [$creating ? 'required' : 'nullable', 'numeric', 'min:0'],
+            'admission_fee' => [$creating ? 'required' : 'nullable', 'numeric', 'min:0'],
+            'subscription_status' => [$creating ? 'required' : 'nullable', 'in:active,leave,pending,cancelled'],
+            'fee_method' => [$creating ? 'required' : 'nullable', 'in:cash,card,bank_transfer,online,other'],
         ]);
 
         // Empty select = Self training
@@ -447,7 +462,9 @@ class MemberController extends Controller
             $data['trainer_id'] = null;
         }
 
-        $data['last_name'] = trim((string) ($data['last_name'] ?? ''));
+        // Single "Full Name" field: whole name lives in first_name, last_name kept empty.
+        $data['first_name'] = trim(preg_replace('/\s+/', ' ', (string) $data['first_name']));
+        $data['last_name'] = '';
 
         return $data;
     }
@@ -463,6 +480,7 @@ class MemberController extends Controller
             'fee_balance' => $data['fee_balance'] ?? null,
             'admission_fee' => $data['admission_fee'] ?? null,
             'subscription_status' => $data['subscription_status'] ?? 'active',
+            'fee_method' => $data['fee_method'] ?? 'cash',
         ];
     }
 
@@ -482,6 +500,8 @@ class MemberController extends Controller
             $amount,
             $member->joined_at?->toDateString() ?: now()->toDateString(),
             'ADM-MEMBER-'.$member->id,
+            null,
+            $fee['fee_method'] ?? 'cash',
         );
     }
 
@@ -543,7 +563,7 @@ class MemberController extends Controller
             $explicitDiscount,
             'FEE-MEMBER-' . $member->id . '-' . $fee['fee_start_date'] . '-' . $fee['fee_end_date'],
             null,
-            'cash',
+            $fee['fee_method'] ?? 'cash',
             null,
             null,
             null,

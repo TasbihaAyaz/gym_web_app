@@ -195,8 +195,8 @@
 .pkg-kv-row { display:grid; grid-template-columns:120px 1fr; gap:8px; align-items:center; }
 .pkg-kv-row > span { font-size:12px; color:var(--text-mute); font-weight:600; }
 .pkg-kv-val { padding:9px 12px; border:1px solid var(--border); border-radius:9px; background:var(--card-2); font-size:13px; font-weight:600; min-height:38px; display:flex; align-items:center; }
-.pkg-kv-row.highlight .pkg-kv-val { background:rgba(32,56,224,.08); border-color:rgba(32,56,224,.22); }
-.pkg-accent-input { background:rgba(32,56,224,.08)!important; border-color:rgba(32,56,224,.22)!important; }
+.pkg-kv-row.highlight .pkg-kv-val { background:rgba(77,150,255,.08); border-color:rgba(77,150,255,.22); }
+.pkg-accent-input { background:rgba(77,150,255,.08)!important; border-color:rgba(77,150,255,.22)!important; }
 .pkg-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:16px; }
 @media (max-width: 900px) {
   .trn-grid { grid-template-columns:1fr; }

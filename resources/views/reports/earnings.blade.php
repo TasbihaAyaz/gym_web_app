@@ -165,7 +165,7 @@
   font-weight: 800; letter-spacing: .04em;
   overflow: hidden;
   border: 1px solid #e2e8f0;
-  box-shadow: 0 6px 18px rgba(32, 56, 224,.28);
+  box-shadow: 0 6px 18px rgba(77, 150, 255,.28);
 }
 .ss-logo img {
   width: 100%;
@@ -176,8 +176,8 @@
 .ss-name { font-size: 17px; font-weight: 800; letter-spacing: -.2px; color: var(--text); }
 .ss-meta { font-size: 12px; color: var(--text-dim); margin-top: 3px; }
 .ss-badge {
-  border: 1px solid rgba(32, 56, 224,.45);
-  background: rgba(32, 56, 224,.12);
+  border: 1px solid rgba(77, 150, 255,.45);
+  background: rgba(77, 150, 255,.12);
   color: var(--purple-2);
   border-radius: 10px;
   padding: 10px 14px;
@@ -230,7 +230,7 @@
 .ss-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .ss-table tfoot td {
   border-top: 1px solid var(--border-2);
-  background: rgba(32, 56, 224,.06);
+  background: rgba(77, 150, 255,.06);
   padding: 12px 14px;
 }
 

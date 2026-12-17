@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Member;
 use App\Models\ZktecoDevice;
+use App\Services\ZktecoCommandQueue;
 use Illuminate\Support\Facades\Log;
 use Rats\Zkteco\Lib\Helper\Util;
 use Rats\Zkteco\Lib\ZKTeco;
@@ -29,19 +30,51 @@ class ZktecoUserSyncService
             return ['ok' => false, 'message' => 'Biometric ID out of device range.'];
         }
 
-        if (! function_exists('socket_create')) {
-            return ['ok' => false, 'message' => 'PHP sockets extension is disabled.'];
-        }
+        // Push-mode terminals (SenseFace 2A etc.) collect the user on their next poll.
+        $queuedFor = ($device === null || $device->isPush())
+            ? app(ZktecoCommandQueue::class)->queueMember($member, $device)
+            : 0;
+        $queuedMsg = "Sent to face machine as ID {$uid} (" . $this->deviceName($member) . '). It appears on the machine within about a minute; enroll face/finger there.';
 
-        $device = $device ?: ZktecoDevice::query()
+        // Legacy pull-mode device (K50 over UDP 4370)
+        $device = ($device && ! $device->isPush()) ? $device : ZktecoDevice::query()
             ->where('is_active', true)
+            ->where('comm_mode', 'pull')
             ->whereNotNull('ip_address')
             ->latest('last_seen_at')
             ->first();
 
-        if (! $device?->ip_address) {
-            return ['ok' => false, 'message' => 'No biometric device connected. Connect K50 first.'];
+        // Once a push machine is in use, don't block the save waiting on an old pull
+        // device (K50) that hasn't been reachable recently — the connect times out slowly.
+        if ($queuedFor > 0 && $device && (! $device->last_seen_at || $device->last_seen_at->lt(now()->subMinutes(10)))) {
+            $device = null;
         }
+
+        if (! $device?->ip_address) {
+            return $queuedFor > 0
+                ? ['ok' => true, 'message' => $queuedMsg]
+                : ['ok' => false, 'message' => 'No active biometric device. Open Biometric Device and check the machine is connected.'];
+        }
+
+        if (! function_exists('socket_create')) {
+            return $queuedFor > 0
+                ? ['ok' => true, 'message' => $queuedMsg]
+                : ['ok' => false, 'message' => 'PHP sockets extension is disabled.'];
+        }
+
+        $pullResult = $this->writeToPullDevice($member, $device, $uid);
+        if ($queuedFor > 0) {
+            return ['ok' => true, 'message' => $queuedMsg . ($pullResult['ok'] ? ' Also saved on ' . ($device->model ?: 'K50') . '.' : '')];
+        }
+
+        return $pullResult;
+    }
+
+    /**
+     * @return array{ok:bool,message:string}
+     */
+    private function writeToPullDevice(Member $member, ZktecoDevice $device, int $uid): array
+    {
 
         $name = $this->deviceName($member);
         $zk = new ZKTeco($device->ip_address, (int) ($device->port ?: 4370));

@@ -40,7 +40,24 @@
             </div>
         </td>
         <td>{{ $row->attendance_date?->format('M d, Y') }}</td>
-        <td style="font-weight:600;color:#22c55e">{{ $row->check_in ? \Carbon\Carbon::parse($row->check_in)->format('h:i A') : '—' }}</td>
+        <td>
+            @php
+                $punchKey = $row->member_id.'|'.optional($row->attendance_date)->toDateString();
+                $punches = ($dayPunches ?? collect())->get($punchKey, collect());
+            @endphp
+            @if($punches->isNotEmpty())
+                <div style="font-weight:600;color:#22c55e;line-height:1.45">
+                    {{ $punches->map(fn ($p) => $p->punched_at->format('h:i A'))->implode(' · ') }}
+                </div>
+                <div style="font-size:11px;color:var(--text-mute);margin-top:2px">
+                    {{ $punches->count() }} punch{{ $punches->count() === 1 ? '' : 'es' }}
+                </div>
+            @elseif($row->check_in)
+                <div style="font-weight:600;color:#22c55e">{{ \Carbon\Carbon::parse($row->check_in)->format('h:i A') }}</div>
+            @else
+                <span style="color:var(--text-mute)">—</span>
+            @endif
+        </td>
         <td>
             {{ $sub?->plan?->name ?? '—' }}
             @if($planPrice !== null && $monthlyFee !== null && abs($planPrice - $monthlyFee) > 0.009)

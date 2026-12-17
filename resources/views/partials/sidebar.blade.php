@@ -63,10 +63,31 @@
     <div class="nav-section">Finance</div>
     @endif
     @perm('payments.view')
-    <a class="nav-item {{ request()->routeIs('payments.*') ? 'active' : '' }}" href="{{ route('payments.index') }}">
-      <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/></svg>
-      <span>Fee Payments</span>
-    </a>
+    @php
+      $pendingBalanceCount = (int) (\App\Models\Member::whereHas('activeSubscription', fn ($q) => $q->where('balance_due', '>', 0))->count());
+    @endphp
+    <div class="nav-group {{ request()->routeIs('payments.*') ? 'open has-active' : '' }}">
+      <a class="nav-item {{ request()->routeIs('payments.*') && ! request()->routeIs('payments.collect-balance') ? 'active' : '' }}" href="{{ route('payments.index') }}">
+        <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/></svg>
+        <span>Fee Payments</span>
+        @if($pendingBalanceCount > 0)
+          <span class="nav-alert-dot" title="{{ $pendingBalanceCount }} pending balance{{ $pendingBalanceCount === 1 ? '' : 's' }}"></span>
+        @endif
+      </a>
+      <div class="nav-children">
+        <a class="nav-child {{ request()->routeIs('payments.*') && ! request()->routeIs('payments.collect-balance') ? 'active' : '' }}" href="{{ route('payments.index') }}">
+          <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          <span>All Fee Payments</span>
+        </a>
+        <a class="nav-child {{ request()->routeIs('payments.collect-balance') ? 'active' : '' }}" href="{{ route('payments.collect-balance') }}">
+          <svg viewBox="0 0 24 24"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          <span>Collect Balance</span>
+          @if($pendingBalanceCount > 0)
+            <span class="nav-alert-count" title="Pending balances">{{ $pendingBalanceCount > 99 ? '99+' : $pendingBalanceCount }}</span>
+          @endif
+        </a>
+      </div>
+    </div>
     @endperm
     @perm('expenses.view')
     <a class="nav-item {{ request()->routeIs('expenses.*') ? 'active' : '' }}" href="{{ route('expenses.index') }}">

@@ -28,14 +28,9 @@
 
         <div class="form-grid">
             <div class="form-group">
-                <label>First Name <span class="req">*</span></label>
-                <input type="text" name="first_name" class="form-control @error('first_name') is-invalid @enderror" value="{{ old('first_name', $member->first_name ?? '') }}" required>
+                <label>Full Name <span class="req">*</span></label>
+                <input type="text" name="first_name" class="form-control @error('first_name') is-invalid @enderror" value="{{ old('first_name', isset($member) ? $member->full_name : '') }}" required>
                 @error('first_name')<span class="field-error">{{ $message }}</span>@enderror
-            </div>
-            <div class="form-group">
-                <label>Last Name</label>
-                <input type="text" name="last_name" class="form-control @error('last_name') is-invalid @enderror" value="{{ old('last_name', $member->last_name ?? '') }}">
-                @error('last_name')<span class="field-error">{{ $message }}</span>@enderror
             </div>
             <div class="form-group">
                 <label>Email</label>
@@ -43,8 +38,8 @@
                 @error('email')<span class="field-error">{{ $message }}</span>@enderror
             </div>
             <div class="form-group">
-                <label>Phone</label>
-                <input type="text" name="phone" class="form-control @error('phone') is-invalid @enderror" value="{{ old('phone', $member->phone ?? '') }}">
+                <label>Phone @unless($isEdit)<span class="req">*</span>@endunless</label>
+                <input type="text" name="phone" class="form-control @error('phone') is-invalid @enderror" value="{{ old('phone', $member->phone ?? '') }}" @unless($isEdit) required @endunless>
                 @error('phone')<span class="field-error">{{ $message }}</span>@enderror
             </div>
             @if(isset($member) && $member->exists)
@@ -55,13 +50,14 @@
                 </div>
             @endif
             <div class="form-group">
-                <label>Gender</label>
-                <select name="gender" class="form-select">
+                <label>Gender @unless($isEdit)<span class="req">*</span>@endunless</label>
+                <select name="gender" class="form-select @error('gender') is-invalid @enderror" @unless($isEdit) required @endunless>
                     <option value="">Select gender</option>
                     @foreach(['male','female','other'] as $g)
                         <option value="{{ $g }}" @selected(old('gender', $member->gender ?? '') === $g)>{{ ucfirst($g) }}</option>
                     @endforeach
                 </select>
+                @error('gender')<span class="field-error">{{ $message }}</span>@enderror
             </div>
             <div class="form-group">
                 <label>Trainer</label>
@@ -94,16 +90,14 @@
                 </label>
             </div>
             <div class="form-group">
-                <label>Joined Date</label>
-                <input type="date" name="joined_at" class="form-control" value="{{ old('joined_at', isset($member) && $member->joined_at ? $member->joined_at->format('Y-m-d') : now()->format('Y-m-d')) }}">
+                <label>Joined Date @unless($isEdit)<span class="req">*</span>@endunless</label>
+                <input type="date" name="joined_at" class="form-control @error('joined_at') is-invalid @enderror" value="{{ old('joined_at', isset($member) && $member->joined_at ? $member->joined_at->format('Y-m-d') : now()->format('Y-m-d')) }}" @unless($isEdit) required @endunless>
+                @error('joined_at')<span class="field-error">{{ $message }}</span>@enderror
             </div>
             <div class="form-group">
                 <label>Emergency Contact</label>
-                <input type="text" name="emergency_contact" class="form-control" value="{{ old('emergency_contact', $member->emergency_contact ?? '') }}">
-            </div>
-            <div class="form-group">
-                <label>Emergency Phone</label>
-                <input type="text" name="emergency_phone" class="form-control" value="{{ old('emergency_phone', $member->emergency_phone ?? '') }}">
+                <input type="text" name="emergency_contact" class="form-control @error('emergency_contact') is-invalid @enderror" value="{{ old('emergency_contact', $member->emergency_contact ?? '') }}">
+                @error('emergency_contact')<span class="field-error">{{ $message }}</span>@enderror
             </div>
             <div class="form-group full">
                 <label>Address</label>
@@ -137,9 +131,9 @@
             </div>
             <div class="form-grid">
                 <div class="form-group">
-                    <label>Package</label>
-                    <select name="membership_plan_id" id="membership_plan_id" class="form-select searchable @error('membership_plan_id') is-invalid @enderror" data-placeholder="Select package" data-search-placeholder="Search package...">
-                        <option value="">No package / later</option>
+                    <label>Package <span class="req">*</span></label>
+                    <select name="membership_plan_id" id="membership_plan_id" class="form-select searchable @error('membership_plan_id') is-invalid @enderror" data-placeholder="Select package" data-search-placeholder="Search package..." required>
+                        <option value="">Select package</option>
                         @foreach($plans as $plan)
                             <option value="{{ $plan->id }}"
                                 data-duration="{{ $plan->duration_days }}"
@@ -154,18 +148,18 @@
                     <p class="field-hint">Selecting a package records fee revenue. Split as monthly fee + discount + balance.</p>
                 </div>
                 <div class="form-group">
-                    <label>Admission fee ({{ currency_symbol() }})</label>
-                    <input type="number" step="0.01" min="0" name="admission_fee" id="admission_fee" class="form-control @error('admission_fee') is-invalid @enderror" value="{{ $defaultAdmission }}" placeholder="One-time joining fee">
+                    <label>Admission fee ({{ currency_symbol() }}) <span class="req">*</span></label>
+                    <input type="number" step="0.01" min="0" name="admission_fee" id="admission_fee" class="form-control @error('admission_fee') is-invalid @enderror" value="{{ $defaultAdmission !== '' ? $defaultAdmission : '0' }}" placeholder="0" required>
                     @error('admission_fee')<span class="field-error">{{ $message }}</span>@enderror
-                    <p class="field-hint">One-time joining fee, separate from package amount. Leave blank if not collected.</p>
+                    <p class="field-hint">One-time joining fee, separate from package amount. Enter 0 if not collected.</p>
                 </div>
                 <div class="form-group">
-                    <label>Monthly fee ({{ currency_symbol() }})</label>
-                    <input type="number" step="0.01" min="0" name="fee_amount_paid" id="fee_amount_paid" class="form-control @error('fee_amount_paid') is-invalid @enderror" value="{{ old('fee_amount_paid', $subscription->amount_paid ?? '') }}" placeholder="Cash received for package">
+                    <label>Monthly fee ({{ currency_symbol() }}) <span class="req">*</span></label>
+                    <input type="number" step="0.01" min="0" name="fee_amount_paid" id="fee_amount_paid" class="form-control @error('fee_amount_paid') is-invalid @enderror" value="{{ old('fee_amount_paid', $subscription->amount_paid ?? '0') }}" placeholder="0" required>
                     @error('fee_amount_paid')<span class="field-error">{{ $message }}</span>@enderror
                 </div>
                 <div class="form-group">
-                    <label>Discount ({{ currency_symbol() }})</label>
+                    <label>Discount ({{ currency_symbol() }}) <span class="req">*</span></label>
                     @php
                         $oldDiscount = old('fee_discount');
                         $oldBalance = old('fee_balance');
@@ -174,18 +168,18 @@
                             $oldDiscount = max(0, (float) $subscription->plan->price - (float) $subscription->amount_paid - (float) $oldBalance);
                         }
                     @endphp
-                    <input type="number" step="0.01" min="0" name="fee_discount" id="fee_discount" class="form-control @error('fee_discount') is-invalid @enderror" value="{{ $oldDiscount ?? '' }}" placeholder="0">
+                    <input type="number" step="0.01" min="0" name="fee_discount" id="fee_discount" class="form-control @error('fee_discount') is-invalid @enderror" value="{{ $oldDiscount ?? '0' }}" placeholder="0" required>
                     @error('fee_discount')<span class="field-error">{{ $message }}</span>@enderror
                 </div>
                 <div class="form-group">
-                    <label>Balance ({{ currency_symbol() }})</label>
-                    <input type="number" step="0.01" min="0" name="fee_balance" id="fee_balance" class="form-control @error('fee_balance') is-invalid @enderror" value="{{ $oldBalance ?? old('fee_balance', $subscription->balance_due ?? '') }}" placeholder="0">
+                    <label>Balance ({{ currency_symbol() }}) <span class="req">*</span></label>
+                    <input type="number" step="0.01" min="0" name="fee_balance" id="fee_balance" class="form-control @error('fee_balance') is-invalid @enderror" value="{{ $oldBalance ?? old('fee_balance', $subscription->balance_due ?? '0') }}" placeholder="0" required>
                     @error('fee_balance')<span class="field-error">{{ $message }}</span>@enderror
                     <p class="field-hint" id="fee-discount-hint">Typing discount auto-reduces Monthly fee. Total = Admission + Monthly − Balance.</p>
                 </div>
                 <div class="form-group">
-                    <label>Subscription Status</label>
-                    <select name="subscription_status" class="form-select">
+                    <label>Subscription Status <span class="req">*</span></label>
+                    <select name="subscription_status" class="form-select" required>
                         @foreach(['active','pending','leave','cancelled'] as $st)
                             <option value="{{ $st }}" @selected(old('subscription_status', $subscription->status ?? 'active') === $st)>{{ ucfirst($st) }}</option>
                         @endforeach
@@ -193,13 +187,22 @@
                 </div>
                 <input type="hidden" name="fee_start_date" id="fee_start_date" value="{{ $defaultStart }}">
                 <div class="form-group">
-                    <label>Fee Expiry Date</label>
-                    <input type="date" name="fee_end_date" id="fee_end_date" class="form-control @error('fee_end_date') is-invalid @enderror" value="{{ $defaultEnd }}">
+                    <label>Fee Expiry Date <span class="req">*</span></label>
+                    <input type="date" name="fee_end_date" id="fee_end_date" class="form-control @error('fee_end_date') is-invalid @enderror" value="{{ $defaultEnd }}" required>
                     @error('fee_end_date')<span class="field-error">{{ $message }}</span>@enderror
                     <p class="field-hint" id="fee-period-hint">Starts from join date; expiry auto-fills from package duration.</p>
                 </div>
+                <div class="form-group">
+                    <label>Method <span class="req">*</span></label>
+                    <select name="fee_method" id="fee_method" class="form-select @error('fee_method') is-invalid @enderror" required>
+                        @foreach(['cash','card','bank_transfer','online','other'] as $m)
+                            <option value="{{ $m }}" @selected(old('fee_method', 'cash') === $m)>{{ ucfirst(str_replace('_', ' ', $m)) }}</option>
+                        @endforeach
+                    </select>
+                    @error('fee_method')<span class="field-error">{{ $message }}</span>@enderror
+                </div>
                 <div class="form-group full">
-                    <div class="fee-total-paid" id="fee-total-paid" style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--bg-soft, rgba(32,56,224,.04))">
+                    <div class="fee-total-paid" id="fee-total-paid" style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--bg-soft, rgba(77,150,255,.04))">
                         <div>
                             <div style="font-size:12px;color:var(--text-mute)">Total paid now</div>
                             <div style="font-size:12px;color:var(--text-dim);margin-top:2px" id="fee-total-breakdown">Admission + Monthly fee</div>

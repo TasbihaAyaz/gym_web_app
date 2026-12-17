@@ -20,7 +20,7 @@
     <div class="mini-stat"><div class="label">Total Trainers</div><div class="value">{{ number_format($stats['total']) }}</div></div>
     <div class="mini-stat"><div class="label">Active</div><div class="value" style="color:#22c55e">{{ number_format($stats['active']) }}</div></div>
     <div class="mini-stat"><div class="label">Inactive</div><div class="value" style="color:#ef4444">{{ number_format($stats['inactive']) }}</div></div>
-    <div class="mini-stat"><div class="label">Classes Assigned</div><div class="value" style="color:#2038e0">{{ number_format($stats['classes']) }}</div></div>
+    <div class="mini-stat"><div class="label">Classes Assigned</div><div class="value" style="color:#4d96ff">{{ number_format($stats['classes']) }}</div></div>
 </div>
 
 <form method="GET" action="{{ route('trainers.index') }}" class="filter-bar" id="filter-form">

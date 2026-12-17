@@ -3,28 +3,34 @@
 namespace App\Http\Controllers;
 
 use App\Services\ZktecoAdmsService;
+use App\Services\ZktecoCommandQueue;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 
 /**
- * ZKTeco ADMS / Push protocol endpoints for devices like K50.
+ * ZKTeco ADMS / Push protocol endpoints (K50 push, SenseFace 2A and similar).
  * Device must reach this app on the LAN (no login — CSRF exempt).
+ *
+ * The device always calls http://<server>/iclock/..., so Apache must forward
+ * /iclock to this app when it lives in a sub-folder (see deploy/htdocs/.htaccess).
  */
 class IclockController extends Controller
 {
-    public function __construct(private ZktecoAdmsService $adms)
-    {
+    public function __construct(
+        private ZktecoAdmsService $adms,
+        private ZktecoCommandQueue $queue,
+    ) {
     }
 
     public function cdata(Request $request): Response
     {
-        $serial = (string) $request->query('SN', $request->input('SN', ''));
+        $serial = $this->serial($request);
         if ($serial === '') {
             return $this->plain('OK');
         }
 
-        $device = $this->adms->touchDevice($serial, $request->ip());
+        $device = $this->adms->touchDevice($serial, $request->ip(), true, $this->pushVersion($request));
 
         // Handshake / options poll
         if ($request->isMethod('get') || $request->query('options') === 'all' || $request->has('options')) {
@@ -37,7 +43,7 @@ class IclockController extends Controller
         $stampInt = is_numeric($stamp) ? (int) $stamp : null;
 
         try {
-            if ($table === 'ATTLOG') {
+            if (in_array($table, ['ATTLOG', 'RTLOG', 'TRANSACTION'], true)) {
                 $count = $this->adms->ingestAttLog($serial, $body, $stampInt);
 
                 return $this->plain('OK: ' . $count);
@@ -49,7 +55,7 @@ class IclockController extends Controller
                 return $this->plain('OK: ' . $count);
             }
 
-            // Unknown table — acknowledge so device does not retry forever
+            // Unknown table (photos, templates, state...) — acknowledge so device does not retry forever
             $lines = preg_split('/\r\n|\r|\n/', trim($body)) ?: [];
             $count = count(array_filter($lines, fn ($l) => trim($l) !== ''));
 
@@ -65,30 +71,96 @@ class IclockController extends Controller
         }
     }
 
+    /** Device polls here for queued commands (user create/update, etc.). */
     public function getrequest(Request $request): Response
     {
-        $serial = (string) $request->query('SN', '');
-        if ($serial !== '') {
-            $this->adms->touchDevice($serial, $request->ip());
+        $serial = $this->serial($request);
+        if ($serial === '') {
+            return $this->plain('OK');
         }
 
-        // No queued commands yet
+        $device = $this->adms->touchDevice($serial, $request->ip(), true, $this->pushVersion($request));
+
+        return $this->plain($this->queue->nextBatch($device));
+    }
+
+    /** Device reports command results here: ID=12&Return=0&CMD=DATA */
+    public function deviceCmd(Request $request): Response
+    {
+        $serial = $this->serial($request);
+        if ($serial !== '') {
+            $device = $this->adms->touchDevice($serial, $request->ip(), true, $this->pushVersion($request));
+            $this->queue->recordResults($device, (string) $request->getContent());
+        }
+
         return $this->plain('OK');
     }
 
-    public function deviceCmd(Request $request): Response
+    /** Push protocol 3.x: device registration. */
+    public function registry(Request $request): Response
     {
-        $serial = (string) $request->query('SN', $request->input('SN', ''));
+        $serial = $this->serial($request);
+        if ($serial === '') {
+            return $this->plain('OK');
+        }
+
+        $device = $this->adms->touchDevice($serial, $request->ip(), true, $this->pushVersion($request) ?: '3');
+
+        return $this->plain('RegistryCode=' . substr(md5('fitgen-' . $device->serial_number), 0, 10));
+    }
+
+    /** Push protocol 3.x: device asks for its configuration. */
+    public function push(Request $request): Response
+    {
+        $serial = $this->serial($request);
+        if ($serial === '') {
+            return $this->plain('OK');
+        }
+
+        $device = $this->adms->touchDevice($serial, $request->ip(), true, $this->pushVersion($request));
+
+        return $this->plain($this->adms->pushOptions($device));
+    }
+
+    /** Push protocol 3.x heartbeat. */
+    public function ping(Request $request): Response
+    {
+        $serial = $this->serial($request);
         if ($serial !== '') {
-            $this->adms->touchDevice($serial, $request->ip());
+            $this->adms->touchDevice($serial, $request->ip(), true, $this->pushVersion($request));
         }
 
         return $this->plain('OK');
+    }
+
+    /** Push protocol 3.x time sync: /iclock/rtdata?type=time */
+    public function rtdata(Request $request): Response
+    {
+        $serial = $this->serial($request);
+        if ($serial !== '') {
+            $this->adms->touchDevice($serial, $request->ip(), true, $this->pushVersion($request));
+        }
+
+        $offset = now()->getOffset() / 3600;
+
+        return $this->plain('DateTime=' . now()->timestamp . ',ServerTZ=' . sprintf('%+03d00', (int) $offset));
     }
 
     public function test(): Response
     {
         return $this->plain('OK');
+    }
+
+    private function serial(Request $request): string
+    {
+        return trim((string) $request->query('SN', $request->input('SN', '')));
+    }
+
+    private function pushVersion(Request $request): ?string
+    {
+        $v = $request->query('pushver', $request->query('PushVersion', $request->input('pushver')));
+
+        return $v !== null ? trim((string) $v) : null;
     }
 
     private function plain(string $body): Response

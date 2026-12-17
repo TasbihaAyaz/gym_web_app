@@ -12,21 +12,35 @@ use Illuminate\Support\Facades\Log;
 
 class ZktecoAdmsService
 {
-    public function touchDevice(string $serial, ?string $ip = null): ZktecoDevice
+    /**
+     * Register / refresh a device. $viaPush = the device itself called /iclock/*
+     * (ADMS push mode, e.g. SenseFace 2A) rather than us pulling over UDP 4370.
+     */
+    public function touchDevice(string $serial, ?string $ip = null, bool $viaPush = false, ?string $pushVersion = null): ZktecoDevice
     {
         $device = ZktecoDevice::query()->firstOrCreate(
             ['serial_number' => $serial],
             [
-                'name' => 'ZKTeco K50',
-                'model' => 'K50',
+                'name' => $viaPush ? 'ZKTeco (push)' : 'ZKTeco K50',
+                'model' => $viaPush ? null : 'K50',
+                'comm_mode' => $viaPush ? 'push' : 'pull',
                 'is_active' => true,
             ]
         );
 
-        $device->forceFill([
+        $fill = [
             'last_seen_at' => now(),
             'ip_address' => $ip ?: $device->ip_address,
-        ])->save();
+        ];
+
+        if ($viaPush) {
+            $fill['comm_mode'] = 'push';
+            if ($pushVersion !== null && $pushVersion !== '') {
+                $fill['push_version'] = mb_substr($pushVersion, 0, 20);
+            }
+        }
+
+        $device->forceFill($fill)->save();
 
         return $device;
     }
@@ -35,19 +49,54 @@ class ZktecoAdmsService
     {
         return implode("\r\n", [
             'GET OPTION FROM: ' . $device->serial_number,
+            // Older firmware reads Stamp/OpStamp, newer reads ATTLOGStamp/OPERLOGStamp
             'Stamp=' . (int) $device->att_log_stamp,
             'OpStamp=' . (int) $device->oper_log_stamp,
-            'ErrorDelay=60',
-            'Delay=30',
+            'ATTLOGStamp=' . (int) $device->att_log_stamp,
+            'OPERLOGStamp=' . (int) $device->oper_log_stamp,
+            'ATTPHOTOStamp=0',
+            'ErrorDelay=30',
+            'Delay=10',
             'ResLogDay=18250',
             'ResLogDelCount=10000',
             'ResLogCount=50000',
             'TransTimes=00:00;14:00',
             'TransInterval=1',
-            'TransFlag=1111000000',
+            'TransFlag=TransData AttLog OpLog EnrollUser ChgUser',
+            'TimeZone=' . $this->timezoneHours(),
             'Realtime=1',
-            'Encrypt=0',
+            'Encrypt=None',
+            'ServerVer=2.4.1',
+            'PushProtVer=2.4.1',
         ]);
+    }
+
+    /**
+     * Options for push protocol 3.x devices (after /iclock/registry).
+     */
+    public function pushOptions(ZktecoDevice $device): string
+    {
+        return implode("\r\n", [
+            'ServerVersion=3.1.2',
+            'ServerName=ADMS',
+            'PushVersion=3.1.2',
+            'ErrorDelay=30',
+            'RequestDelay=10',
+            'TransTimes=00:00;14:00',
+            'TransInterval=1',
+            'TransTables=User Transaction',
+            'Realtime=1',
+            'SessionID=' . md5($device->serial_number),
+            'TimeoutSec=10',
+            'TimeZone=' . $this->timezoneHours(),
+        ]);
+    }
+
+    private function timezoneHours(): string
+    {
+        $hours = now()->getOffset() / 3600;
+
+        return rtrim(rtrim(number_format($hours, 1, '.', ''), '0'), '.');
     }
 
     /**
@@ -103,6 +152,17 @@ class ZktecoAdmsService
         // Common formats:
         // PIN\tYYYY-MM-DD HH:MM:SS\tSTATUS\tVERIFY\t...
         // PIN YYYY-MM-DD HH:MM:SS STATUS VERIFY ...
+        // Push 3.x key=value: time=YYYY-MM-DD HH:MM:SS\tpin=12\t...\tverifytype=15\tinoutstatus=0
+        if (preg_match('/(^|\t)pin=/i', $line) && preg_match('/(^|\t)time=/i', $line)) {
+            $kv = [];
+            foreach (explode("\t", $line) as $pair) {
+                [$k, $v] = array_pad(explode('=', $pair, 2), 2, '');
+                $kv[strtolower(trim($k))] = trim($v);
+            }
+            $line = ($kv['pin'] ?? '') . "\t" . ($kv['time'] ?? '') . "\t"
+                . ($kv['inoutstatus'] ?? $kv['status'] ?? '0') . "\t" . ($kv['verifytype'] ?? $kv['verify'] ?? '');
+        }
+
         $parts = str_contains($line, "\t")
             ? explode("\t", $line)
             : preg_split('/\s+/', $line, 7);
@@ -124,7 +184,7 @@ class ZktecoAdmsService
             $verify = isset($parts[3]) && $parts[3] !== '' ? (int) $parts[3] : null;
         }
 
-        if ($pin === '' || $timeRaw === '') {
+        if ($pin === '' || $pin === '0' || $timeRaw === '') {
             return false;
         }
 
@@ -224,7 +284,7 @@ class ZktecoAdmsService
                 'check_in' => $time,
                 'check_out' => null,
                 'method' => 'biometric',
-                'notes' => 'ZKTeco K50 auto check-in',
+                'notes' => 'ZKTeco auto check-in',
             ]);
 
             return 'check_in';

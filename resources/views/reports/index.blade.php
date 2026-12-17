@@ -8,7 +8,7 @@
 <div class="mini-stats">
     <div class="mini-stat"><div class="label">Income</div><div class="value" style="color:#22c55e">{{ money($stats['income']) }}</div></div>
     <div class="mini-stat"><div class="label">Expenses</div><div class="value" style="color:#ef4444">{{ money($stats['expenses']) }}</div></div>
-    <div class="mini-stat"><div class="label">Net Profit</div><div class="value" style="color:{{ $stats['net'] >= 0 ? '#2038e0' : '#ef4444' }}">{{ money($stats['net']) }}</div></div>
+    <div class="mini-stat"><div class="label">Net Profit</div><div class="value" style="color:{{ $stats['net'] >= 0 ? '#4d96ff' : '#ef4444' }}">{{ money($stats['net']) }}</div></div>
     <div class="mini-stat"><div class="label">Attendance</div><div class="value">{{ number_format($stats['attendance']) }}</div></div>
 </div>
 
@@ -145,11 +145,11 @@
         label: 'Check-ins',
         data: attendance.map(i => i.value),
         borderColor: '#8b6cff',
-        backgroundColor: 'rgba(32, 56, 224,0.2)',
+        backgroundColor: 'rgba(77, 150, 255,0.2)',
         fill: true,
         tension: 0.4,
         pointBackgroundColor: '#0b0b12',
-        pointBorderColor: '#2038e0',
+        pointBorderColor: '#4d96ff',
         pointBorderWidth: 2,
       }]
     },

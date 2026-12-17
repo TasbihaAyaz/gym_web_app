@@ -358,12 +358,12 @@
   align-items: center;
 }
 .pkg-kv-row.highlight .pkg-kv-val {
-  background: rgba(32, 56, 224, 0.08);
-  border-color: rgba(32, 56, 224, 0.22);
+  background: rgba(77, 150, 255, 0.08);
+  border-color: rgba(77, 150, 255, 0.22);
 }
 .pkg-accent-input {
-  background: rgba(32, 56, 224, 0.08) !important;
-  border-color: rgba(32, 56, 224, 0.22) !important;
+  background: rgba(77, 150, 255, 0.08) !important;
+  border-color: rgba(77, 150, 255, 0.22) !important;
 }
 .pkg-payment-fields {
   padding: 12px;

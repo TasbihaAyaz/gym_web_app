@@ -5,8 +5,8 @@
   --cw-text: #f4f4f8;
   --cw-mute: #8b8b9e;
   --cw-dim: #5e5e72;
-  --cw-accent: #2038e0;
-  --cw-accent-2: #2038e0;
+  --cw-accent: #4d96ff;
+  --cw-accent-2: #00d7ff;
   --cw-green: #22c55e;
   --cw-amber: #f59e0b;
   --cw-red: #ef4444;
@@ -43,7 +43,7 @@ html, body {
   height: 42vw;
   left: -10vw;
   top: -12vw;
-  background: radial-gradient(circle, rgba(32, 56, 224,.55), transparent 70%);
+  background: radial-gradient(circle, rgba(77, 150, 255,.55), transparent 70%);
 }
 
 .cw-orb-b {
@@ -90,7 +90,7 @@ html, body {
   height: 42px;
   border-radius: 14px;
   background: #fff;
-  box-shadow: 0 10px 30px rgba(32, 56, 224,.35);
+  box-shadow: 0 10px 30px rgba(77, 150, 255,.35);
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -147,7 +147,7 @@ html, body {
   width: 220px;
   height: 220px;
   border-radius: 50%;
-  border: 1px solid rgba(32, 56, 224,.28);
+  border: 1px solid rgba(77, 150, 255,.28);
   animation: cw-pulse 2.4s ease-out infinite;
 }
 
@@ -162,8 +162,8 @@ html, body {
   border-radius: 28px;
   display: grid;
   place-items: center;
-  background: linear-gradient(160deg, rgba(32, 56, 224,.2), rgba(18,18,28,.9));
-  border: 1px solid rgba(32, 56, 224,.35);
+  background: linear-gradient(160deg, rgba(77, 150, 255,.2), rgba(18,18,28,.9));
+  border: 1px solid rgba(77, 150, 255,.35);
   color: var(--cw-accent-2);
   margin-bottom: 28px;
   box-shadow: 0 20px 50px rgba(0,0,0,.35);
@@ -206,7 +206,7 @@ html, body {
 .cw-sheet {
   width: min(560px, 100%);
   background:
-    radial-gradient(120% 80% at 50% -20%, rgba(32, 56, 224,.22), transparent 55%),
+    radial-gradient(120% 80% at 50% -20%, rgba(77, 150, 255,.22), transparent 55%),
     linear-gradient(180deg, #171724, #101018 70%);
   border: 1px solid rgba(255,255,255,.08);
   border-radius: var(--cw-radius);
@@ -214,7 +214,7 @@ html, body {
   text-align: center;
   box-shadow:
     0 30px 80px rgba(0,0,0,.55),
-    0 0 0 1px rgba(32, 56, 224,.08) inset;
+    0 0 0 1px rgba(77, 150, 255,.08) inset;
   transform: translateY(18px) scale(.96);
   opacity: 0;
   animation: cw-sheet-in .45s cubic-bezier(.2,.8,.2,1) forwards;
@@ -301,11 +301,11 @@ html, body {
   font-family: "Syne", sans-serif;
   font-size: 1.8rem;
   font-weight: 800;
-  background: linear-gradient(145deg, rgba(32, 56, 224,.35), rgba(59,130,246,.25));
+  background: linear-gradient(145deg, rgba(77, 150, 255,.35), rgba(59,130,246,.25));
   border: 3px solid rgba(255,255,255,.12);
   background-size: cover;
   background-position: center;
-  box-shadow: 0 12px 40px rgba(32, 56, 224,.25);
+  box-shadow: 0 12px 40px rgba(77, 150, 255,.25);
   animation: cw-avatar-pop .5s cubic-bezier(.2,1.2,.3,1) .05s both;
 }
 
@@ -351,8 +351,8 @@ html, body {
 .cw-code {
   padding: 4px 12px;
   border-radius: 9px;
-  background: rgba(32, 56, 224, .16);
-  border: 1px solid rgba(32, 56, 224, .32);
+  background: rgba(77, 150, 255, .16);
+  border: 1px solid rgba(77, 150, 255, .32);
   color: #ffffff;
   font-size: 1.1rem;
   font-weight: 800;
@@ -483,7 +483,7 @@ html, body {
   pointer-events: auto;
 }
 .site-credit a {
-  color: #2038e0;
+  color: #4d96ff;
   font-weight: 700;
   text-decoration: none;
 }

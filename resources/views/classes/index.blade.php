@@ -22,7 +22,7 @@
     <div class="mini-stat"><div class="label">Total Classes</div><div class="value">{{ number_format($stats['total']) }}</div></div>
     <div class="mini-stat"><div class="label">Active</div><div class="value" style="color:#22c55e">{{ number_format($stats['active']) }}</div></div>
     <div class="mini-stat"><div class="label">Inactive</div><div class="value" style="color:#ef4444">{{ number_format($stats['inactive']) }}</div></div>
-    <div class="mini-stat"><div class="label">Enrollments</div><div class="value" style="color:#2038e0">{{ number_format($stats['enrollments']) }}</div></div>
+    <div class="mini-stat"><div class="label">Enrollments</div><div class="value" style="color:#4d96ff">{{ number_format($stats['enrollments']) }}</div></div>
 </div>
 
 <form method="GET" action="{{ route('classes.index') }}" class="filter-bar" id="filter-form">

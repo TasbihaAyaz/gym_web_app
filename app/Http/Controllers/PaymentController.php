@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Account;
 use App\Models\Member;
 use App\Models\MembershipPlan;
+use App\Models\MemberSubscription;
 use App\Models\Payment;
 use App\Services\MembershipPaymentService;
 use Carbon\Carbon;
@@ -59,6 +60,136 @@ class PaymentController extends Controller
     public function create(Request $request): View
     {
         return view('payments.create', $this->formData());
+    }
+
+    /** Members with outstanding package balance ready to collect. */
+    public function collectBalance(Request $request): View
+    {
+        $query = Member::query()
+            ->with(['activeSubscription.plan', 'trainer'])
+            ->whereHas('activeSubscription', fn ($q) => $q->where('balance_due', '>', 0))
+            ->orderByDesc(
+                MemberSubscription::select('balance_due')
+                    ->whereColumn('member_subscriptions.member_id', 'members.id')
+                    ->where('status', 'active')
+                    ->latest('id')
+                    ->limit(1)
+            );
+
+        if ($search = trim((string) $request->get('search'))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('first_name', 'like', "%{$search}%")
+                    ->orWhere('last_name', 'like', "%{$search}%")
+                    ->orWhere('member_code', 'like', "%{$search}%")
+                    ->orWhere('device_user_id', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
+
+        $members = $query->paginate(15)->withQueryString();
+
+        $pendingMembers = Member::query()
+            ->with('activeSubscription')
+            ->whereHas('activeSubscription', fn ($q) => $q->where('balance_due', '>', 0))
+            ->get();
+
+        $stats = [
+            'members' => $pendingMembers->count(),
+            'amount' => round($pendingMembers->sum(
+                fn (Member $member) => (float) ($member->activeSubscription?->balance_due ?? 0)
+            ), 2),
+        ];
+
+        return view('payments.collect-balance', [
+            'members' => $members,
+            'stats' => $stats,
+            'accounts' => Account::where('is_active', true)->orderBy('name')->get(),
+        ]);
+    }
+
+    /** Focused form: collect pending balance only — does not change package/period. */
+    public function collectBalanceForm(Member $member): View|RedirectResponse
+    {
+        $member->load(['activeSubscription.plan', 'trainer']);
+        $sub = $member->activeSubscription;
+        $due = round((float) ($sub?->balance_due ?? 0), 2);
+
+        if (! $sub || $due < 0.01) {
+            return redirect()
+                ->route('payments.collect-balance')
+                ->with('error', 'This member has no pending balance to collect.');
+        }
+
+        return view('payments.collect-balance-form', [
+            'member' => $member,
+            'subscription' => $sub,
+            'balanceDue' => $due,
+            'accounts' => Account::where('is_active', true)->orderBy('name')->get(),
+        ]);
+    }
+
+    /** Store balance collection only — never touches package dates or fee hierarchy. */
+    public function storeCollectBalance(Request $request, Member $member): RedirectResponse
+    {
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'account_id' => ['nullable', 'exists:accounts,id'],
+            'method' => ['required', 'in:cash,card,bank_transfer,online,other'],
+            'payment_date' => ['required', 'date'],
+        ]);
+
+        $member->load('activeSubscription.plan');
+        $sub = $member->activeSubscription;
+        $due = round((float) ($sub?->balance_due ?? 0), 2);
+
+        if (! $sub || $due < 0.01) {
+            return redirect()
+                ->route('payments.collect-balance')
+                ->with('error', 'This member has no pending balance to collect.');
+        }
+
+        $cashAmount = round((float) $data['amount'], 2);
+        if ($cashAmount > $due) {
+            return redirect()
+                ->route('payments.collect-balance.form', $member)
+                ->withInput()
+                ->withErrors(['amount' => 'Amount cannot be more than pending balance ('.money($due).').']);
+        }
+
+        DB::transaction(function () use ($data, $member, $sub, $cashAmount, $due) {
+            $remaining = max(0, round($due - $cashAmount, 2));
+
+            // Snapshot current package/period on the payment only — never rewrite subscription hierarchy.
+            $payment = Payment::create([
+                'payment_number' => $this->generateNumber(),
+                'invoice_id' => null,
+                'member_id' => $member->id,
+                'membership_plan_id' => $sub->membership_plan_id,
+                'account_id' => $data['account_id'] ?? null,
+                'amount' => $cashAmount,
+                'discount' => 0,
+                'balance' => $remaining,
+                'method' => $data['method'],
+                'payment_date' => $data['payment_date'],
+                'fee_start_date' => $sub->start_date?->toDateString(),
+                'fee_end_date' => $sub->end_date?->toDateString(),
+                'reference' => null,
+                'status' => 'completed',
+                'notes' => 'Balance collection',
+                'received_by' => auth()->id(),
+            ]);
+
+            $sub->update([
+                'amount_paid' => round((float) $sub->amount_paid + $cashAmount, 2),
+                'balance_due' => $remaining,
+            ]);
+
+            $this->adjustAccountBalance($payment->account_id, $cashAmount);
+        });
+
+        return redirect()
+            ->route('payments.collect-balance')
+            ->with('success', 'Pending balance collected. Package and fee period were not changed.');
     }
 
     /** Client fee history + package + trainer for fee payment form. */
@@ -266,10 +397,12 @@ class PaymentController extends Controller
             }
         });
 
-        return redirect()->route('payments.index')->with(
-            'success',
-            $collectBalance ? 'Balance payment recorded successfully.' : 'Fee payment recorded successfully.'
-        );
+        return redirect()
+            ->route($collectBalance ? 'payments.collect-balance' : 'payments.index')
+            ->with(
+                'success',
+                $collectBalance ? 'Balance payment recorded successfully.' : 'Fee payment recorded successfully.'
+            );
     }
 
     public function show(Payment $payment): View

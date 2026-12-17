@@ -5,8 +5,8 @@
 @section('content')
 <div class="page-toolbar">
     <div>
-        <h1>ZKTeco K50</h1>
-        <p>Fingerprint check-in machine — ADMS push into Fit Generation attendance</p>
+        <h1>Biometric Devices</h1>
+        <p>SenseFace 2A (push) and K50 (LAN pull) check-in machines</p>
     </div>
     <div class="toolbar-actions">
         <a href="{{ route('zkteco.welcome') }}" class="btn btn-primary" target="_blank" rel="noopener">
@@ -25,7 +25,7 @@
 
 <div class="form-card" style="margin-bottom:18px">
     <div class="card-head" style="margin-bottom:14px">
-        <h3 style="font-size:14.5px">Connect K50 by IP (LAN pull)</h3>
+        <h3 style="font-size:14.5px">Old K50: connect by IP (LAN pull)</h3>
     </div>
     <form method="POST" action="{{ route('zkteco.connect') }}" class="filter-bar" style="margin-bottom:0;align-items:flex-end">
         @csrf
@@ -44,27 +44,36 @@
         <button type="submit" class="btn btn-primary">Connect &amp; Sync</button>
     </form>
     <p style="font-size:12px;color:var(--text-dim);margin-top:10px">
-        This PC is <code>{{ $pcLanIp }}</code>. Device should be on the same network.
-        For live push also set K50 Cloud Server to <code>{{ $pcLanIp }}</code> port <code>80</code>.
+        Only for the K50. The SenseFace 2A does not use this — it connects by itself (see below).
     </p>
 </div>
 
 <div class="report-grid" style="margin-bottom:18px">
     <div class="form-card">
         <div class="card-head" style="margin-bottom:12px">
-            <h3 style="font-size:14.5px">Optional: ADMS realtime push</h3>
+            <h3 style="font-size:14.5px">SenseFace 2A setup (push mode)</h3>
         </div>
         <ol style="padding-left:18px;font-size:13px;line-height:1.7;color:var(--text)">
-            <li>On K50: <strong>Menu → COMM → Cloud Server Setting</strong>.</li>
-            <li>Enable Cloud Server / ADMS.</li>
-            <li><strong>Server Address:</strong> <code>{{ $pcLanIp }}</code> (this PC).</li>
-            <li><strong>Server Port:</strong> <code>80</code>.</li>
-            <li>Enroll members with the same <strong>Device PIN</strong> as in Members.</li>
+            <li>On the SenseFace: <strong>Menu → COMM → Cloud Server Setting</strong>.</li>
+            <li><strong>Server Mode:</strong> ADMS &nbsp;·&nbsp; <strong>Enable Domain Name:</strong> OFF &nbsp;·&nbsp; <strong>HTTPS:</strong> OFF</li>
+            <li><strong>Server Address:</strong> <code style="font-size:14px">{{ $pcLanIp }}</code></li>
+            <li><strong>Server Port:</strong> <code style="font-size:14px">{{ $serverPort }}</code></li>
+            <li>Save. Within a minute the machine appears under <strong>Registered devices</strong> as <em>push</em>.</li>
+            <li>Then press <strong>Send members</strong> on its row. Members enroll face/finger on the machine using their ID.</li>
         </ol>
         <div style="margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-elev)">
-            <div style="font-size:11.5px;color:var(--text-mute);margin-bottom:4px">ADMS endpoint</div>
-            <div style="font-weight:600;word-break:break-all">http://{{ $pcLanIp }}/fit-generation/iclock/cdata</div>
+            <div style="font-size:11.5px;color:var(--text-mute);margin-bottom:4px">Machine sends punches to</div>
+            <div style="font-weight:600;word-break:break-all">{{ $admsPath }}</div>
+            @if(count($lanIps) > 1)
+                <div style="font-size:11.5px;color:var(--text-mute);margin-top:6px">This PC's addresses: {{ implode(', ', $lanIps) }}</div>
+            @endif
         </div>
+        @if($appUrlMismatch)
+            <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.12);color:#b45309;font-size:12.5px">
+                APP_URL in <code>.env</code> points to <code>{{ parse_url($serverUrl, PHP_URL_HOST) }}</code>, but this PC is
+                <code>{{ implode(', ', $lanIps) }}</code>. Update APP_URL so the machine and other PCs use the right address.
+            </div>
+        @endif
     </div>
 
     <div class="form-card">
@@ -99,6 +108,7 @@
                         <th>Name</th>
                         <th>Serial</th>
                         <th>Model</th>
+                        <th>Mode</th>
                         <th>IP</th>
                         <th>Last seen</th>
                         <th>Status</th>
@@ -111,18 +121,60 @@
                             <td style="font-weight:600">{{ $device->name ?: 'ZKTeco' }}</td>
                             <td><span class="code-pill">{{ $device->serial_number }}</span></td>
                             <td>{{ $device->model ?: '—' }}</td>
+                            <td>
+                                @if($device->isPush())
+                                    <span class="code-pill">push{{ $device->push_version ? ' '.$device->push_version : '' }}</span>
+                                    @php($q = $queueStats[$device->id] ?? null)
+                                    @if($q && ($q['pending'] + $q['sent'] + $q['done'] + $q['failed']) > 0)
+                                        <div style="font-size:11.5px;color:var(--text-mute);margin-top:4px;white-space:nowrap">
+                                            Users: {{ $q['done'] }} saved
+                                            @if($q['pending'] + $q['sent']) · {{ $q['pending'] + $q['sent'] }} waiting @endif
+                                            @if($q['failed']) · <span style="color:#ef4444">{{ $q['failed'] }} failed</span> @endif
+                                        </div>
+                                    @endif
+                                @else
+                                    <span class="code-pill">pull</span>
+                                @endif
+                            </td>
                             <td>{{ $device->ip_address ?: '—' }}</td>
                             <td>{{ $device->last_seen_at?->format('M d, Y H:i') ?? 'Never' }}</td>
                             <td>
-                                @if($device->isOnline())
+                                @if(! $device->is_active)
+                                    <span class="status-badge cancelled">Disabled</span>
+                                @elseif($device->isOnline())
                                     <span class="status-badge active">Online</span>
                                 @else
                                     <span class="status-badge leave">Offline</span>
                                 @endif
                             </td>
                             <td>
-                                <div class="table-actions">
-                                    @if($device->ip_address)
+                                <div class="table-actions" style="flex-wrap:wrap;justify-content:flex-end">
+                                    @if($device->isPush() && $device->is_active)
+                                        <form action="{{ route('zkteco.push-members', $device) }}" method="POST" style="display:flex;gap:6px;align-items:center"
+                                              onsubmit="return confirm('Send these members to {{ $device->name }}?')">
+                                            @csrf
+                                            <select name="scope" class="form-control" style="height:32px;padding:0 8px;font-size:12.5px;width:auto">
+                                                <option value="recommended">Active + visited in last 4 months</option>
+                                                <option value="active">Active members only</option>
+                                                <option value="all">All members</option>
+                                            </select>
+                                            <button type="submit" class="btn btn-primary" style="height:32px;padding:0 12px;font-size:12.5px">Send members</button>
+                                        </form>
+                                        @if(($queueStats[$device->id]['failed'] ?? 0) > 0)
+                                            <form action="{{ route('zkteco.retry-failed', $device) }}" method="POST">
+                                                @csrf
+                                                <button type="submit" class="btn btn-secondary" style="height:32px;padding:0 10px;font-size:12.5px">Retry failed</button>
+                                            </form>
+                                        @endif
+                                    @endif
+                                    <form action="{{ route('zkteco.toggle', $device) }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="btn btn-ghost" style="height:32px;padding:0 10px;font-size:12.5px"
+                                                title="{{ $device->is_active ? 'Stop using this machine' : 'Use this machine again' }}">
+                                            {{ $device->is_active ? 'Disable' : 'Enable' }}
+                                        </button>
+                                    </form>
+                                    @if($device->ip_address && ! $device->isPush())
                                         <form action="{{ route('zkteco.sync', $device) }}" method="POST">
                                             @csrf
                                             <button type="submit" class="btn-icon" title="Sync now">
@@ -146,7 +198,7 @@
     @else
         <div class="empty-state">
             <h3>No device connected yet</h3>
-            <p>Configure ADMS on the K50. It will appear here after the first handshake.</p>
+            <p>Set the SenseFace Cloud Server to this PC (see above). It appears here after its first contact.</p>
         </div>
     @endif
 </div>

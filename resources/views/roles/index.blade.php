@@ -20,7 +20,7 @@
     <div class="mini-stat"><div class="label">Total Roles</div><div class="value">{{ number_format($stats['total']) }}</div></div>
     <div class="mini-stat"><div class="label">Active</div><div class="value" style="color:#22c55e">{{ number_format($stats['active']) }}</div></div>
     <div class="mini-stat"><div class="label">Permissions</div><div class="value" style="color:#3b82f6">{{ number_format($stats['permissions']) }}</div></div>
-    <div class="mini-stat"><div class="label">In Use</div><div class="value" style="color:#2038e0">{{ number_format($stats['assigned']) }}</div></div>
+    <div class="mini-stat"><div class="label">In Use</div><div class="value" style="color:#4d96ff">{{ number_format($stats['assigned']) }}</div></div>
 </div>
 
 <form method="GET" action="{{ route('roles.index') }}" class="filter-bar">

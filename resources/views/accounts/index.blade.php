@@ -20,7 +20,7 @@
     <div class="mini-stat"><div class="label">Total Accounts</div><div class="value">{{ number_format($stats['total']) }}</div></div>
     <div class="mini-stat"><div class="label">Active</div><div class="value" style="color:#22c55e">{{ number_format($stats['active']) }}</div></div>
     <div class="mini-stat"><div class="label">Asset Balance</div><div class="value" style="color:#3b82f6">{{ money($stats['assets']) }}</div></div>
-    <div class="mini-stat"><div class="label">Income Balance</div><div class="value" style="color:#2038e0">{{ money($stats['income']) }}</div></div>
+    <div class="mini-stat"><div class="label">Income Balance</div><div class="value" style="color:#4d96ff">{{ money($stats['income']) }}</div></div>
 </div>
 
 <form method="GET" action="{{ route('accounts.index') }}" class="filter-bar" id="filter-form">

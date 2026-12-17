@@ -36,14 +36,21 @@
                             data-price="{{ $plan->price }}"
                             data-duration="{{ $plan->duration_days }}"
                             data-name="{{ $plan->name }}"
-                            @selected((string) old('membership_plan_id') === (string) $plan->id)>
+                            @selected((string) old('membership_plan_id', request('membership_plan_id')) === (string) $plan->id)>
                             {{ $plan->name }} — {{ money($plan->price) }} / {{ $plan->duration_days }} days
                         </option>
                     @endforeach
                 </select>
                 @error('membership_plan_id')<span class="field-error">{{ $message }}</span>@enderror
-                <p class="field-hint">Monthly fee prefills from last paid amount until changed in Member Package Setup. Balance stays outstanding separately.</p>
+                <p class="field-hint">
+                    @if(request()->boolean('collect_balance'))
+                        Package is kept for the current membership. This payment reduces pending balance only.
+                    @else
+                        Monthly fee prefills from last paid amount until changed in Member Package Setup. Balance stays outstanding separately.
+                    @endif
+                </p>
             </div>
+            @unless(request()->boolean('collect_balance'))
             <div class="form-group">
                 <label>Fee From Date</label>
                 <input type="date" name="fee_start_date" id="fee_start_date" class="form-control" value="{{ old('fee_start_date', now()->format('Y-m-d')) }}">
@@ -53,6 +60,10 @@
                 <input type="date" name="fee_end_date" id="fee_end_date" class="form-control" value="{{ old('fee_end_date', now()->addDays(30)->format('Y-m-d')) }}">
                 <p class="field-hint">Set manually anytime. Package days only suggest a date.</p>
             </div>
+            @else
+                <input type="hidden" name="fee_start_date" id="fee_start_date" value="{{ old('fee_start_date', now()->format('Y-m-d')) }}">
+                <input type="hidden" name="fee_end_date" id="fee_end_date" value="{{ old('fee_end_date', now()->addDays(30)->format('Y-m-d')) }}">
+            @endunless
             @endunless
 
             <div class="form-group">
@@ -67,21 +78,27 @@
                 </select>
             </div>
             <div class="form-group">
-                <label>Monthly fee ({{ currency_symbol() }}) <span class="req">*</span></label>
+                <label>{{ request()->boolean('collect_balance') ? 'Collect amount' : 'Monthly fee' }} ({{ currency_symbol() }}) <span class="req">*</span></label>
                 <input type="number" step="0.01" min="0.01" name="amount" id="amount" class="form-control @error('amount') is-invalid @enderror" value="{{ old('amount', $payment->amount ?? request('amount')) }}" required>
                 @error('amount')<span class="field-error">{{ $message }}</span>@enderror
-                <p class="field-hint" id="fee-split-hint" hidden></p>
+                <p class="field-hint" id="fee-split-hint" @if(request()->boolean('collect_balance')) style="display:block" @else hidden @endif>
+                    @if(request()->boolean('collect_balance'))
+                        Prefills the pending balance. You can collect full or partial amount.
+                    @endif
+                </p>
             </div>
             @unless($isEdit)
             @if(request()->boolean('collect_balance'))
                 <input type="hidden" name="collect_balance" value="1">
-            @endif
+                <input type="hidden" name="balance" id="balance" value="0">
+            @else
             <div class="form-group">
                 <label>Balance ({{ currency_symbol() }})</label>
-                <input type="number" step="0.01" min="0" name="balance" id="balance" class="form-control @error('balance') is-invalid @enderror" value="{{ old('balance', request()->boolean('collect_balance') ? 0 : 0) }}" placeholder="0">
+                <input type="number" step="0.01" min="0" name="balance" id="balance" class="form-control @error('balance') is-invalid @enderror" value="{{ old('balance', 0) }}" placeholder="0">
                 @error('balance')<span class="field-error">{{ $message }}</span>@enderror
                 <p class="field-hint">Outstanding due only — not counted as a payment or cash received.</p>
             </div>
+            @endif
             @endunless
             <div class="form-group">
                 <label>Method <span class="req">*</span></label>

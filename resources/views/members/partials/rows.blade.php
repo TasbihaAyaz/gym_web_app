@@ -20,7 +20,7 @@
             </div>
         </td>
         <td>{{ $member->trainer?->full_name ?? 'Self training' }}</td>
-        <td><span class="code-pill" style="background:rgba(32, 56, 224,.15);color:#2038e0">{{ $member->device_user_id ?: '—' }}</span></td>
+        <td><span class="code-pill" style="background:rgba(77, 150, 255,.15);color:#4d96ff">{{ $member->device_user_id ?: '—' }}</span></td>
         <td>{{ $member->phone ?? '—' }}</td>
         <td>
             @if($sub)
@@ -46,10 +46,10 @@
                 <div style="font-weight:700;color:#f87171">{{ money($balanceDue) }}</div>
                 @perm('payments.create')
                 <a
-                    href="{{ route('payments.create', ['member_id' => $member->id, 'amount' => number_format($balanceDue, 2, '.', ''), 'collect_balance' => 1]) }}"
+                    href="{{ route('payments.collect-balance.form', $member) }}"
                     class="link"
                     style="font-size:11.5px"
-                    title="Collect balance from member"
+                    title="Collect pending balance only"
                 >Collect balance</a>
                 @endperm
             @else

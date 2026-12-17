@@ -108,6 +108,7 @@ class ZktecoPullService
         $started = (int) (microtime(true) * 1000);
         $device = $device ?: ZktecoDevice::query()
             ->where('is_active', true)
+            ->where('comm_mode', 'pull')
             ->whereNotNull('ip_address')
             ->latest('last_seen_at')
             ->first();
@@ -185,6 +186,7 @@ class ZktecoPullService
         $started = (int) (microtime(true) * 1000);
         $device = $device ?: ZktecoDevice::query()
             ->where('is_active', true)
+            ->where('comm_mode', 'pull')
             ->whereNotNull('ip_address')
             ->latest('last_seen_at')
             ->first();

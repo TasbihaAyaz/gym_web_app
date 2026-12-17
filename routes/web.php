@@ -33,6 +33,16 @@ Route::prefix('iclock')->group(function () {
     Route::match(['get', 'post'], 'getrequest', [IclockController::class, 'getrequest']);
     Route::match(['get', 'post'], 'devicecmd', [IclockController::class, 'deviceCmd']);
     Route::match(['get', 'post'], 'test', [IclockController::class, 'test']);
+    // Push protocol 3.x (newer terminals)
+    Route::match(['get', 'post'], 'registry', [IclockController::class, 'registry']);
+    Route::match(['get', 'post'], 'push', [IclockController::class, 'push']);
+    Route::match(['get', 'post'], 'ping', [IclockController::class, 'ping']);
+    Route::match(['get', 'post'], 'rtdata', [IclockController::class, 'rtdata']);
+    Route::match(['get', 'post'], 'querydata', [IclockController::class, 'test']);
+    // Some firmware appends .aspx
+    Route::match(['get', 'post'], 'cdata.aspx', [IclockController::class, 'cdata']);
+    Route::match(['get', 'post'], 'getrequest.aspx', [IclockController::class, 'getrequest']);
+    Route::match(['get', 'post'], 'devicecmd.aspx', [IclockController::class, 'deviceCmd']);
 });
 
 Route::middleware('guest')->group(function () {
@@ -88,6 +98,12 @@ Route::middleware('auth')->group(function () {
     Route::middleware('module:payments')->group(function () {
         Route::get('payments/member-context/{member}', [PaymentController::class, 'memberContext'])
             ->name('payments.member-context');
+        Route::get('payments/collect-balance', [PaymentController::class, 'collectBalance'])
+            ->name('payments.collect-balance');
+        Route::get('payments/collect-balance/{member}', [PaymentController::class, 'collectBalanceForm'])
+            ->name('payments.collect-balance.form');
+        Route::post('payments/collect-balance/{member}', [PaymentController::class, 'storeCollectBalance'])
+            ->name('payments.collect-balance.store');
         Route::resource('payments', PaymentController::class);
     });
 
@@ -116,6 +132,9 @@ Route::middleware('auth')->group(function () {
         Route::post('biometric-device/live-sync', [ZktecoDeviceController::class, 'liveSync'])->name('zkteco.live-sync');
         Route::get('biometric-device/status', [ZktecoDeviceController::class, 'deviceStatus'])->name('zkteco.status');
         Route::post('biometric-device/{device}/sync', [ZktecoDeviceController::class, 'sync'])->name('zkteco.sync');
+        Route::post('biometric-device/{device}/push-members', [ZktecoDeviceController::class, 'pushMembers'])->name('zkteco.push-members');
+        Route::post('biometric-device/{device}/retry-failed', [ZktecoDeviceController::class, 'retryFailed'])->name('zkteco.retry-failed');
+        Route::post('biometric-device/{device}/toggle', [ZktecoDeviceController::class, 'toggleActive'])->name('zkteco.toggle');
         Route::put('biometric-device/{device}', [ZktecoDeviceController::class, 'update'])->name('zkteco.update');
         Route::delete('biometric-device/{device}', [ZktecoDeviceController::class, 'destroy'])->name('zkteco.destroy');
     });

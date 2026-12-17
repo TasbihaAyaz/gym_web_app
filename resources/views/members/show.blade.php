@@ -73,7 +73,7 @@
             <div class="dl-label">Date of Birth</div><div class="dl-value">{{ $member->date_of_birth?->format('M d, Y') ?? '—' }}</div>
             <div class="dl-label">Joined</div><div class="dl-value">{{ $member->joined_at?->format('M d, Y') ?? '—' }}</div>
             <div class="dl-label">Address</div><div class="dl-value">{{ $member->address ?? '—' }}</div>
-            <div class="dl-label">Emergency</div><div class="dl-value">{{ $member->emergency_contact ?? '—' }} {{ $member->emergency_phone ? '· '.$member->emergency_phone : '' }}</div>
+            <div class="dl-label">Emergency</div><div class="dl-value">{{ $member->emergency_contact ?? '—' }}</div>
             <div class="dl-label">Notes</div><div class="dl-value">{{ $member->notes ?? '—' }}</div>
         </div>
     </div>
@@ -116,9 +116,10 @@
                                 · Balance due: <strong style="color:#f87171">{{ money($sub->balance_due) }}</strong>
                                 @perm('payments.create')
                                 <a
-                                    href="{{ route('payments.create', ['member_id' => $member->id, 'amount' => number_format((float) $sub->balance_due, 2, '.', ''), 'collect_balance' => 1]) }}"
+                                    href="{{ route('payments.collect-balance.form', $member) }}"
                                     class="link"
                                     style="margin-left:6px"
+                                    title="Collect pending balance only — package and fee period stay unchanged"
                                 >Collect balance</a>
                                 @endperm
                             @endif

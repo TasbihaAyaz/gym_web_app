@@ -5,8 +5,8 @@
 @section('content')
 <div class="page-toolbar">
     <div>
-        <h1>Members</h1>
-        <p>Manage gym members, status, and contact details</p>
+        <h1>{{ !empty($stats['is_staff_view']) ? 'Staff / Trainers' : 'Members' }}</h1>
+        <p>{{ !empty($stats['is_staff_view']) ? 'Staff and trainers marked for attendance' : 'Gym members only — staff are listed separately' }}</p>
     </div>
     <div class="toolbar-actions">
         <form method="GET" action="{{ route('members.export-pending-fees') }}" id="fee-expiry-form" class="toolbar-actions" style="gap:8px;flex-wrap:wrap">
@@ -28,7 +28,7 @@
                 Export Fee Expiry
             </button>
         </form>
-        <a href="{{ route('members.export', request()->only(['search', 'status', 'gender', 'fee_status'])) }}" class="btn btn-secondary" id="members-export-btn" title="Export members matching current filters">
+        <a href="{{ route('members.export', request()->only(['search', 'status', 'gender', 'fee_status', 'person'])) }}" class="btn btn-secondary" id="members-export-btn" title="Export matching current filters">
             <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
             Export
         </a>
@@ -82,13 +82,19 @@
 </div>
 
 <div class="mini-stats">
-    <div class="mini-stat"><div class="label">Total Members</div><div class="value">{{ number_format($stats['total']) }}</div></div>
+    <div class="mini-stat"><div class="label">{{ !empty($stats['is_staff_view']) ? 'Total Staff' : 'Total Members' }}</div><div class="value">{{ number_format($stats['total']) }}</div></div>
     <div class="mini-stat"><div class="label">Active</div><div class="value" style="color:#22c55e">{{ number_format($stats['active']) }}</div></div>
     <div class="mini-stat"><div class="label">Pending</div><div class="value" style="color:#3b82f6">{{ number_format($stats['pending']) }}</div></div>
     <div class="mini-stat">
         <div class="label">Balance Due</div>
         <div class="value" style="color:#f87171">{{ number_format($stats['balance_due'] ?? 0) }}</div>
     </div>
+    @unless(!empty($stats['is_staff_view']))
+    <a class="mini-stat" href="{{ route('members.index', array_merge(request()->except('page'), ['person' => 'staff'])) }}" style="text-decoration:none;color:inherit">
+        <div class="label">Staff Total</div>
+        <div class="value" style="color:#4d96ff">{{ number_format($stats['staff_total'] ?? 0) }}</div>
+    </a>
+    @endunless
 </div>
 
 <form method="GET" action="{{ route('members.index') }}" class="filter-bar" id="filter-form">
@@ -96,6 +102,10 @@
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
         <input type="text" name="search" class="form-control" value="{{ request('search') }}" placeholder="Search name, email, code...">
     </div>
+    <select name="person" class="form-select" style="max-width:180px" onchange="this.form.submit()">
+        <option value="" @selected(request('person', '') === '')>Gym Members</option>
+        <option value="staff" @selected(request('person') === 'staff')>Staff / Trainers</option>
+    </select>
     <select name="status" class="form-select" onchange="this.form.submit()">
         <option value="">All Status</option>
         @foreach(['active','pending','leave','cancelled'] as $st)
@@ -116,7 +126,7 @@
         <option value="balance" @selected(request('fee_status') === 'balance')>Balance Due</option>
     </select>
     <button type="submit" class="btn btn-secondary">Filter</button>
-    @if(request()->hasAny(['search','status','gender','fee_status']))
+    @if(request()->hasAny(['search','status','gender','fee_status','person']))
         <a href="{{ route('members.index') }}" class="btn btn-ghost">Reset</a>
     @endif
 </form>
@@ -150,6 +160,7 @@
                 'status' => request('status'),
                 'gender' => request('gender'),
                 'fee_status' => request('fee_status'),
+                'person' => request('person'),
             ];
         @endphp
         <div
@@ -207,11 +218,11 @@
 .bio-modal-root{position:fixed;inset:0;z-index:1300;display:grid;place-items:center;padding:20px}
 .bio-modal-backdrop{position:absolute;inset:0;background:rgba(5,5,12,.65);backdrop-filter:blur(8px)}
 .bio-modal{position:relative;width:min(420px,100%);background:linear-gradient(180deg,#1a1a28,#12121c);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:28px 24px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.55)}
-.bio-modal-icon{width:64px;height:64px;margin:0 auto 14px;border-radius:18px;display:grid;place-items:center;background:rgba(32, 56, 224,.18);color:#2038e0}
+.bio-modal-icon{width:64px;height:64px;margin:0 auto 14px;border-radius:18px;display:grid;place-items:center;background:rgba(77, 150, 255,.18);color:#4d96ff}
 .bio-modal-icon svg{width:32px;height:32px}
 .bio-modal h2{font-size:18px;margin-bottom:6px}
 .bio-modal-name{color:var(--text-dim);font-size:13.5px;margin-bottom:14px}
-.bio-modal-id{font-size:48px;font-weight:800;letter-spacing:-.04em;color:#2038e0;line-height:1;margin-bottom:14px}
+.bio-modal-id{font-size:48px;font-weight:800;letter-spacing:-.04em;color:#4d96ff;line-height:1;margin-bottom:14px}
 .bio-modal-help{font-size:13px;color:var(--text-dim);line-height:1.55;margin-bottom:10px}
 .bio-modal-code{font-size:12px;color:var(--text-mute);margin-bottom:18px}
 </style>

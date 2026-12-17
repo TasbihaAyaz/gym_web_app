@@ -1,0 +1,9 @@
+# Copy this file to C:\xampp\htdocs\.htaccess on the gym laptop
+# (if a .htaccess already exists there, add the lines below to it).
+#
+# ZKTeco push-mode machines (SenseFace 2A) always call http://<server>/iclock/...
+# The app lives in /fit-generation, so forward those calls to it.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^iclock/(.*)$ /fit-generation/iclock/$1 [L,QSA]
+</IfModule>

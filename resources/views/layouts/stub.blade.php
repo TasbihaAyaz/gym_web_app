@@ -14,7 +14,7 @@
         .stub-back {
             display: inline-flex; align-items: center; gap: 8px;
             padding: 10px 16px; border-radius: 10px;
-            background: linear-gradient(135deg, #2038e0, #1829b8);
+            background: linear-gradient(135deg, #4d96ff, #8e8ffa);
             color: #fff; font-weight: 600; font-size: 13px;
         }
     </style>

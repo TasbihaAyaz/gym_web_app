@@ -171,7 +171,7 @@
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
-  border: 1px solid rgba(32, 56, 224, .35);
+  border: 1px solid rgba(77, 150, 255, .35);
   border-radius: 999px;
   background: linear-gradient(165deg, rgba(36, 36, 52, .98), rgba(18, 18, 28, .98));
   color: #e8e8f0;
@@ -185,14 +185,14 @@
 .ci-enable-push[hidden] { display: none !important; }
 
 .ci-enable-push:hover {
-  border-color: rgba(32, 56, 224, .6);
+  border-color: rgba(77, 150, 255, .6);
   background: linear-gradient(165deg, rgba(48, 40, 72, .98), rgba(24, 20, 40, .98));
 }
 
 .ci-enable-push svg {
   width: 16px;
   height: 16px;
-  stroke: #2038e0;
+  stroke: #4d96ff;
   stroke-width: 2;
   fill: none;
   stroke-linecap: round;

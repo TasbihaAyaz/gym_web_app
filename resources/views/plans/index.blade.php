@@ -22,7 +22,7 @@
     <div class="mini-stat"><div class="label">Total Plans</div><div class="value">{{ number_format($stats['total']) }}</div></div>
     <div class="mini-stat"><div class="label">Active</div><div class="value" style="color:#22c55e">{{ number_format($stats['active']) }}</div></div>
     <div class="mini-stat"><div class="label">Basic</div><div class="value" style="color:#f59e0b">{{ number_format($stats['basic']) }}</div></div>
-    <div class="mini-stat"><div class="label">Premium</div><div class="value" style="color:#2038e0">{{ number_format($stats['premium']) }}</div></div>
+    <div class="mini-stat"><div class="label">Premium</div><div class="value" style="color:#4d96ff">{{ number_format($stats['premium']) }}</div></div>
 </div>
 
 <form method="GET" action="{{ route('plans.index') }}" class="filter-bar" id="filter-form">

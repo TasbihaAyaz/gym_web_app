@@ -9,6 +9,10 @@
         <p>Membership fees collected from members</p>
     </div>
     <div class="toolbar-actions">
+        <a href="{{ route('payments.collect-balance') }}" class="btn btn-secondary">
+            <svg viewBox="0 0 24 24"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            Collect Balance
+        </a>
         @perm('payments.create')
         <a href="{{ route('payments.create') }}" class="btn btn-primary">
             <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
@@ -22,7 +26,7 @@
     <div class="mini-stat"><div class="label">Total Payments</div><div class="value">{{ number_format($stats['total']) }}</div></div>
     <div class="mini-stat"><div class="label">Completed</div><div class="value" style="color:#22c55e">{{ number_format($stats['completed']) }}</div></div>
     <div class="mini-stat"><div class="label">Pending</div><div class="value" style="color:#3b82f6">{{ number_format($stats['pending']) }}</div></div>
-    <div class="mini-stat"><div class="label">Collected</div><div class="value" style="color:#2038e0">{{ money($stats['amount']) }}</div></div>
+    <div class="mini-stat"><div class="label">Collected</div><div class="value" style="color:#4d96ff">{{ money($stats['amount']) }}</div></div>
 </div>
 
 <form method="GET" action="{{ route('payments.index') }}" class="filter-bar" id="filter-form">
